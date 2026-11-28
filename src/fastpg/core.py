@@ -36,6 +36,7 @@ from .errors import (
     MalformedQuerysetError,
     DatabaseError,
     DuplicateKeyDatabaseError,
+    ForeignKeyViolationError,
     UnsupportedOperatorError,
     DoesNotExist,
     MultipleRecordsFound,
@@ -548,6 +549,11 @@ class AsyncQuerySet(Generic[_ModelT, _RowT, _ResultT]):
                     table_name=self.table,
                     sqlstate=sqlstate,
                     message=str(e))
+            elif sqlstate == '23503':
+                raise ForeignKeyViolationError(
+                    table_name=self.table,
+                    sqlstate=sqlstate,
+                    message=str(e))
             raise DatabaseError(
                 name=type(e).__name__,
                 sqlstate=sqlstate,
@@ -627,6 +633,11 @@ class AsyncQuerySet(Generic[_ModelT, _RowT, _ResultT]):
                 raise e
             if sqlstate == '23505':
                 raise DuplicateKeyDatabaseError(
+                    table_name=self.table,
+                    sqlstate=sqlstate,
+                    message=str(e))
+            elif sqlstate == '23503':
+                raise ForeignKeyViolationError(
                     table_name=self.table,
                     sqlstate=sqlstate,
                     message=str(e))
@@ -723,6 +734,16 @@ class AsyncQuerySet(Generic[_ModelT, _RowT, _ResultT]):
                     sqlstate = e.sqlstate
                 except AttributeError:
                     raise e
+                if sqlstate == '23505':
+                    raise DuplicateKeyDatabaseError(
+                        table_name=None,
+                        sqlstate=sqlstate,
+                        message=str(e))
+                elif sqlstate == '23503':
+                    raise ForeignKeyViolationError(
+                        table_name=None,
+                        sqlstate=sqlstate,
+                        message=str(e))
                 raise DatabaseError(
                     name=type(e).__name__,
                     sqlstate=sqlstate,
@@ -757,6 +778,16 @@ class AsyncQuerySet(Generic[_ModelT, _RowT, _ResultT]):
                     sqlstate = e.sqlstate
                 except AttributeError:
                     raise e
+                if sqlstate == '23505':
+                    raise DuplicateKeyDatabaseError(
+                        table_name=None,
+                        sqlstate=sqlstate,
+                        message=str(e))
+                elif sqlstate == '23503':
+                    raise ForeignKeyViolationError(
+                        table_name=None,
+                        sqlstate=sqlstate,
+                        message=str(e))
                 raise DatabaseError(
                     name=type(e).__name__,
                     sqlstate=sqlstate,
@@ -907,6 +938,11 @@ class AsyncRawQuery:
                     table_name=None,
                     sqlstate=sqlstate,
                     message=str(e))
+            elif sqlstate == '23503':
+                raise ForeignKeyViolationError(
+                    table_name=None,
+                    sqlstate=sqlstate,
+                    message=str(e))
             raise DatabaseError(
                 name=type(e).__name__,
                 sqlstate=sqlstate,
@@ -928,6 +964,11 @@ class AsyncRawQuery:
                 raise e
             if sqlstate == '23505':
                 raise DuplicateKeyDatabaseError(
+                    table_name=None,
+                    sqlstate=sqlstate,
+                    message=str(e))
+            elif sqlstate == '23503':
+                raise ForeignKeyViolationError(
                     table_name=None,
                     sqlstate=sqlstate,
                     message=str(e))
@@ -1005,6 +1046,16 @@ class DatabaseModel(BaseModel):
                 sqlstate = e.sqlstate
             except AttributeError:
                 raise e
+            if sqlstate == '23505':
+                raise DuplicateKeyDatabaseError(
+                    table_name=None,
+                    sqlstate=sqlstate,
+                    message=str(e))
+            elif sqlstate == '23503':
+                raise ForeignKeyViolationError(
+                    table_name=None,
+                    sqlstate=sqlstate,
+                    message=str(e))
             raise DatabaseError(
                 name=type(e).__name__,
                 sqlstate=sqlstate,
@@ -1039,6 +1090,16 @@ class DatabaseModel(BaseModel):
                 sqlstate = e.sqlstate
             except AttributeError:
                 raise e
+            if sqlstate == '23505':
+                raise DuplicateKeyDatabaseError(
+                    table_name=None,
+                    sqlstate=sqlstate,
+                    message=str(e))
+            elif sqlstate == '23503':
+                raise ForeignKeyViolationError(
+                    table_name=None,
+                    sqlstate=sqlstate,
+                    message=str(e))
             raise DatabaseError(
                 name=type(e).__name__,
                 sqlstate=sqlstate,

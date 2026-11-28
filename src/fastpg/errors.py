@@ -68,6 +68,15 @@ class DuplicateKeyDatabaseError(DatabaseError):
             super().__init__('', self.sqlstate, self.message)
 
 
+class ForeignKeyViolationError(DatabaseError):
+
+    def __init__(self, table_name:str|None, sqlstate:str, message:str) -> None:
+        self.table_name = table_name
+        self.sqlstate = sqlstate
+        self.message: str = message
+        super().__init__('', self.sqlstate, self.message)
+
+
 class InvalidINClauseValueError(Exception):
     
     def __init__(self, message:str='IN clause must be supplied with a list') -> None:

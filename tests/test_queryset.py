@@ -1,8 +1,12 @@
 import pytest
 from typing import Optional
+from unittest.mock import AsyncMock
 
-from fastpg.constants import ConnectionType, ReturnType
-from fastpg.core import DatabaseModel
+from asyncpg import ForeignKeyViolationError as PostgresForeignKeyViolationError
+
+from fastpg import DatabaseError, ForeignKeyViolationError
+from fastpg.constants import ConnectionType, OnConflict, ReturnType
+from fastpg.core import AsyncRawQuery, DatabaseModel
 from fastpg.fastpg import FastPG, register_fastpg
 from fastpg.errors import (
     DoesNotExist,
@@ -123,6 +127,41 @@ def _make_fastpg(read_records=None, write_result=1):
     instance.db_conn_manager = FakeConnManager(read_conn, write_conn)
     register_fastpg("default", instance)
     return instance
+
+
+@pytest.mark.parametrize("operation", [
+    pytest.param(lambda: User.async_queryset.create(id=1, name="A", profile_id=99), id="create"),
+    pytest.param(lambda: User.async_queryset.bulk_create(
+        values=[{"id": 1, "name": "A", "profile_id": 99}],
+        on_conflict=OnConflict.DO_NOTHING,
+    ), id="bulk_create"),
+    pytest.param(lambda: User.async_queryset.filter(id=1).update(profile_id=99), id="queryset_update"),
+    pytest.param(lambda: Profile.async_queryset.filter(id=99).delete(), id="queryset_delete"),
+    pytest.param(lambda: User(id=1, name="A", profile_id=99).save(), id="model_save"),
+    pytest.param(lambda: Profile(id=99, bio="A").delete(), id="model_delete"),
+    pytest.param(lambda: AsyncRawQuery("DELETE FROM profiles WHERE id=:id").execute(
+        {"id": 99},
+    ), id="raw_execute"),
+    pytest.param(lambda: AsyncRawQuery("DELETE FROM profiles WHERE id=:id").execute_many(
+        [{"id": 99}],
+    ), id="raw_execute_many"),
+])
+@pytest.mark.asyncio
+async def test_write_translates_foreign_key_violation(operation, monkeypatch):
+    instance = _make_fastpg()
+    original = PostgresForeignKeyViolationError("foreign key constraint failed")
+    connection = instance.db_conn_manager.write_conn
+    monkeypatch.setattr(connection, "execute", AsyncMock(side_effect=original))
+    monkeypatch.setattr(connection, "execute_many", AsyncMock(side_effect=original))
+
+    with pytest.raises(ForeignKeyViolationError) as caught:
+        await operation()
+
+    assert isinstance(caught.value, DatabaseError)
+    assert caught.value.sqlstate == "23503"
+    assert str(caught.value) == "(SQLSTATE 23503): foreign key constraint failed"
+    assert caught.value.message == str(caught.value)
+    assert caught.value.__context__ is original
 
 
 @pytest.mark.asyncio
