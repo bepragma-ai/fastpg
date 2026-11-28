@@ -41,11 +41,35 @@ Pydantic validation errors can occur while creating or hydrating models.
 
 - `DatabaseError`
 - `DuplicateKeyDatabaseError`
+- `ForeignKeyViolationError`
 
 Driver errors with a SQLSTATE are wrapped in `DatabaseError`, exposing `.sqlstate`,
 `.name`, and a formatted `.message`. Errors without a SQLSTATE propagate unchanged.
 
-`DuplicateKeyDatabaseError` specializes unique-constraint failures (`23505`) from
-`create()`, `bulk_create()`, and raw writes. Its `.message` includes the driver
-message and table context when available. Ordinary queryset updates and model
-saves wrap these failures as `DatabaseError`; inspect `.sqlstate` to distinguish them.
+`DuplicateKeyDatabaseError` specializes unique-constraint failures (`23505`).
+`ForeignKeyViolationError` specializes foreign-key constraint failures (`23503`),
+such as referencing a missing parent or deleting a parent that still has children.
+Both inherit from `DatabaseError` and are exported from `fastpg`.
+
+Both specialized errors are raised by `create()`, `bulk_create()`, queryset
+`update()` and `delete()`, model `save()` and `delete()`, and raw `execute()` and
+`execute_many()`. Read paths wrap driver errors as `DatabaseError`. Deferred
+constraints checked at transaction commit are outside these write handlers.
+
+`ForeignKeyViolationError` exposes `.sqlstate`, `.table_name`, and `.message`.
+Its message contains the SQLSTATE once, followed by the driver message.
+`.table_name` is populated for `create()` and `bulk_create()`; the other write
+paths currently set it to `None`.
+
+```python
+from fastpg import ForeignKeyViolationError
+
+try:
+    await Order.async_queryset.filter(id=order_id).update(customer_id=customer_id)
+except ForeignKeyViolationError as exc:
+    # Translate this to the error response used by your web framework.
+    raise ValueError("The referenced customer does not exist") from exc
+```
+
+Catch `ForeignKeyViolationError` before `DatabaseError` when handling them
+separately, since a `DatabaseError` handler also catches its subclasses.
