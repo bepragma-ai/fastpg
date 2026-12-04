@@ -272,8 +272,11 @@ async def create_products_in_bulk(
         products_batch, on_conflict=OnConflict.UPDATE,
         conflict_target=['sku'],
         update_fields=['name', 'category_id', 'price', 'stock_quantity'],
-        skip_validations=True,
+        skip_validations=False,
         return_pks=True)
+    # pks = await Product.async_queryset.bulk_create(
+    #     products_batch, on_conflict=OnConflict.DO_NOTHING,
+    #     return_pks=True)
     return {'pks': pks}
 
 
