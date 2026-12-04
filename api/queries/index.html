@@ -1365,9 +1365,11 @@ See <a href="../../guides/transactions/#row-locks">row locks and the contention 
 </tr>
 </tbody>
 </table>
-<p>With <code>return_pks=True</code>, <code>OnConflict.DO_NOTHING</code> omits skipped rows (returning <code>[]</code>
-if all are skipped), while <code>OnConflict.UPDATE</code> returns keys for both inserted and
-updated rows. See the <a href="../../guides/querysets/#write-helpers">bulk-create guide</a>
+<p>With <code>return_pks=True</code>, <code>OnConflict.DO_NOTHING</code> returns only newly inserted rows'
+keys, excluding IDs of existing rows skipped on conflict (returning <code>[]</code> if all
+are skipped). <code>OnConflict.UPDATE</code> returns keys for both inserted and updated rows,
+including existing primary keys. The flag does not look up IDs for every input
+row. See the <a href="../../guides/querysets/#write-helpers">bulk-create guide</a>
 for examples and batch constraints.</p>
 <h3 id="raw-execution-helper">Raw Execution Helper</h3>
 <ul>

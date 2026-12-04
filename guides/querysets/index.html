@@ -1378,7 +1378,8 @@ querysets each have their own read connection; apply <code>using()</code> to bot
 <h3 id="bulk_createvalues-on_conflict-conflict_targetnone-update_fieldsnone-skip_validationsfalse-return_pksfalse"><code>bulk_create(values, on_conflict, conflict_target=None, update_fields=None, skip_validations=False, return_pks=False)</code></h3>
 <p>Creates multiple rows or updates existing rows on conflict. By default, returns
 <code>None</code>. Pass <code>return_pks=True</code> to return a list of primary-key values instead of
-model instances or records.</p>
+model instances or records. Only inserted or updated rows contribute keys; this
+option does not look up IDs for every input row.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">fastpg</span><span class="w"> </span><span class="kn">import</span> <span class="n">OnConflict</span>
 <a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>
 <a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="k">await</span> <span class="n">Product</span><span class="o">.</span><span class="n">async_queryset</span><span class="o">.</span><span class="n">bulk_create</span><span class="p">(</span>
@@ -1407,8 +1408,9 @@ model instances or records.</p>
 <li><code>return_pks=False</code> uses <code>execute_many()</code> and returns <code>None</code>.</li>
 <li><code>return_pks=True</code> uses one multi-row <code>INSERT ... RETURNING</code> statement on the
   write connection and returns a list of values from the model's <code>Meta.primary_key</code>.</li>
-<li>With <code>OnConflict.DO_NOTHING</code>, skipped rows have no entry in the returned list.
-  If every row is skipped, the result is <code>[]</code>.</li>
+<li>With <code>OnConflict.DO_NOTHING</code>, only newly inserted rows' primary keys are
+  returned. Existing rows skipped on conflict have no entry in the list, even
+  though they already have IDs. If every row is skipped, the result is <code>[]</code>.</li>
 <li>With <code>OnConflict.UPDATE</code>, the returned list includes primary keys of both
   inserted and updated rows; updated rows may have existing primary keys.</li>
 <li>Do not rely on returned keys matching input positions, especially when rows
