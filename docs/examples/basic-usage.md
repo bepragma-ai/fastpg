@@ -93,13 +93,17 @@ payload = [
     },
 ]
 
-await Product.async_queryset.bulk_create(
+product_ids = await Product.async_queryset.bulk_create(
     payload,
     on_conflict=OnConflict.UPDATE,
     conflict_target=["sku"],
     update_fields=["name", "category_id", "price", "stock_quantity"],
+    return_pks=True,
 )
 ```
+
+`product_ids` contains primary-key values for both inserted and updated products.
+Omit `return_pks=True` when you do not need the keys; the call then returns `None`.
 
 Update fields in place:
 

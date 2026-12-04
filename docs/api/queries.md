@@ -37,11 +37,16 @@ See [row locks and the contention test](../guides/transactions.md#row-locks).
 | Method | Purpose |
 | --- | --- |
 | `create(**kwargs)` | Insert one row and return the model instance. |
-| `bulk_create(values, on_conflict, conflict_target=None, update_fields=None, skip_validations=False)` | Batch insert or upsert; `on_conflict` is required, and the method returns `None`. |
+| `bulk_create(values, on_conflict, conflict_target=None, update_fields=None, skip_validations=False, return_pks=False)` | Batch insert or upsert; `on_conflict` is required. Returns `None` by default, or a list of primary-key values when `return_pks=True`. |
 | `get_or_create(defaults, **kwargs)` | Fetch one row or create it. |
 | `update_or_create(defaults, **kwargs)` | Update an existing row or create it. |
 | `update(**kwargs)` | Build an update query for the current filtered queryset. |
 | `delete()` | Build a delete query for the current filtered queryset. |
+
+With `return_pks=True`, `OnConflict.DO_NOTHING` omits skipped rows (returning `[]`
+if all are skipped), while `OnConflict.UPDATE` returns keys for both inserted and
+updated rows. See the [bulk-create guide](../guides/querysets.md#write-helpers)
+for examples and batch constraints.
 
 ### Raw Execution Helper
 
