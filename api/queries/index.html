@@ -1344,8 +1344,8 @@ See <a href="../../guides/transactions/#row-locks">row locks and the contention 
 <td>Insert one row and return the model instance.</td>
 </tr>
 <tr>
-<td><code>bulk_create(values, on_conflict, conflict_target=None, update_fields=None, skip_validations=False)</code></td>
-<td>Batch insert or upsert; <code>on_conflict</code> is required, and the method returns <code>None</code>.</td>
+<td><code>bulk_create(values, on_conflict, conflict_target=None, update_fields=None, skip_validations=False, return_pks=False)</code></td>
+<td>Batch insert or upsert; <code>on_conflict</code> is required. Returns <code>None</code> by default, or a list of primary-key values when <code>return_pks=True</code>.</td>
 </tr>
 <tr>
 <td><code>get_or_create(defaults, **kwargs)</code></td>
@@ -1365,6 +1365,10 @@ See <a href="../../guides/transactions/#row-locks">row locks and the contention 
 </tr>
 </tbody>
 </table>
+<p>With <code>return_pks=True</code>, <code>OnConflict.DO_NOTHING</code> omits skipped rows (returning <code>[]</code>
+if all are skipped), while <code>OnConflict.UPDATE</code> returns keys for both inserted and
+updated rows. See the <a href="../../guides/querysets/#write-helpers">bulk-create guide</a>
+for examples and batch constraints.</p>
 <h3 id="raw-execution-helper">Raw Execution Helper</h3>
 <ul>
 <li><code>execute_raw_query(query, values)</code>
