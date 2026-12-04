@@ -43,9 +43,11 @@ See [row locks and the contention test](../guides/transactions.md#row-locks).
 | `update(**kwargs)` | Build an update query for the current filtered queryset. |
 | `delete()` | Build a delete query for the current filtered queryset. |
 
-With `return_pks=True`, `OnConflict.DO_NOTHING` omits skipped rows (returning `[]`
-if all are skipped), while `OnConflict.UPDATE` returns keys for both inserted and
-updated rows. See the [bulk-create guide](../guides/querysets.md#write-helpers)
+With `return_pks=True`, `OnConflict.DO_NOTHING` returns only newly inserted rows'
+keys, excluding IDs of existing rows skipped on conflict (returning `[]` if all
+are skipped). `OnConflict.UPDATE` returns keys for both inserted and updated rows,
+including existing primary keys. The flag does not look up IDs for every input
+row. See the [bulk-create guide](../guides/querysets.md#write-helpers)
 for examples and batch constraints.
 
 ### Raw Execution Helper

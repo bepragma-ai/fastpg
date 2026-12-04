@@ -602,6 +602,12 @@ class AsyncQuerySet(Generic[_ModelT, _RowT, _ResultT]):
         return_pks:bool=False,
     ) -> Optional[List[Any]]:
         """
+        Returns None by default. With return_pks=True, returns primary keys of
+        inserted or updated rows. DO_NOTHING excludes existing rows skipped on
+        conflict and returns [] if all rows are skipped. UPDATE includes keys
+        of existing rows updated on conflict. This does not fetch IDs for every
+        input row.
+
         Usage
         await db.bulk_create(values=payload, on_conflict=OnConflict.DO_NOTHING)
         await db.bulk_create(

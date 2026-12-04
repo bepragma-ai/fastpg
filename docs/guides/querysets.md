@@ -125,7 +125,8 @@ Creates one row and returns a model instance.
 
 Creates multiple rows or updates existing rows on conflict. By default, returns
 `None`. Pass `return_pks=True` to return a list of primary-key values instead of
-model instances or records.
+model instances or records. Only inserted or updated rows contribute keys; this
+option does not look up IDs for every input row.
 
 ```python
 from fastpg import OnConflict
@@ -160,8 +161,9 @@ Behavior:
 - `return_pks=False` uses `execute_many()` and returns `None`.
 - `return_pks=True` uses one multi-row `INSERT ... RETURNING` statement on the
   write connection and returns a list of values from the model's `Meta.primary_key`.
-- With `OnConflict.DO_NOTHING`, skipped rows have no entry in the returned list.
-  If every row is skipped, the result is `[]`.
+- With `OnConflict.DO_NOTHING`, only newly inserted rows' primary keys are
+  returned. Existing rows skipped on conflict have no entry in the list, even
+  though they already have IDs. If every row is skipped, the result is `[]`.
 - With `OnConflict.UPDATE`, the returned list includes primary keys of both
   inserted and updated rows; updated rows may have existing primary keys.
 - Do not rely on returned keys matching input positions, especially when rows
