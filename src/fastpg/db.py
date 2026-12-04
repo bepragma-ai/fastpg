@@ -16,7 +16,7 @@ class AsyncPostgresDBConnection:
     Parameters
     ----------
     conn_type: str
-        Specifies whether the connection is for ``READ`` or ``WRITE``.
+        Specifies ``READ``, ``WRITE``, or an independent ``EXTERNAL`` database.
     max_retries: int, optional
         Number of retry attempts before failing to connect.
     retry_delay: int, optional
@@ -54,7 +54,7 @@ class AsyncPostgresDBConnection:
                 print_red(f"Async connection failed (attempt {retries + 1}): {e}")
                 retries += 1
                 await asyncio.sleep(self.retry_delay)
-        raise Exception("Failed to connect to the database after multiple retries.")
+        raise Exception(f'Failed to connect connection "{self.conn_name}" to the database after multiple retries.')
     
     @async_sql_logger
     async def fetch_one(self, query: str, values: Optional[Dict[str, Any]] = None) -> Optional[Record]:
