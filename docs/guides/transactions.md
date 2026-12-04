@@ -66,6 +66,33 @@ async def create_coupon(payload):
 - Keep the active FastPG instance consistent with the objects being written;
   existing objects retain their originating connection when the active instance changes.
 
+## External Database Queries
+
+You can call `AsyncRawQuery(..., external_conn_name="legacy")` inside a primary
+transaction:
+
+```python
+from fastpg import AsyncRawQuery, Transaction
+
+async with Transaction.atomic():
+    customers = await AsyncRawQuery(
+        "SELECT id, email FROM customers WHERE id > :min_id",
+        external_conn_name="legacy",
+    ).fetch({"min_id": 10})
+    # Primary database writes here still belong to this transaction.
+```
+
+The external query uses its own database connection and leaves the primary
+transaction active. `Transaction.atomic()`, `Transaction.start()`, and
+`Transaction.decorator()` only manage the configured primary write connection.
+
+- Committing or rolling back the primary transaction does not commit or roll
+  back external operations. External writes commit independently; the two
+  databases do not form one atomic transaction.
+- An external query error that escapes the `atomic()` block rolls back the
+  primary transaction through normal exception handling. Catching it inside
+  the block allows the primary transaction to continue and commit.
+
 ## Row Locks
 
 `lock_for_update()` must be awaited inside the transaction that needs the lock.

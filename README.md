@@ -76,7 +76,11 @@ Connection rules:
 - At least one `READ` connection is required.
 - Exactly one `WRITE` connection should be configured.
 - Reads are routed to a random read connection.
-- Writes always use the write connection.
+- Normal writes always use the write connection.
+- Optional `ConnectionType.EXTERNAL` connections point to independent databases.
+  Access them through `AsyncRawQuery(..., external_conn_name="legacy")`; they
+  are excluded from normal routing and primary transactions. See
+  [external database configuration](docs/reference/settings.md#external-databases).
 
 Open and close connections with `FAST_PG.db_conn_manager.connect_all()` and `close_all()` during app startup and shutdown.
 

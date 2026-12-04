@@ -12,7 +12,7 @@ FastPG does not load environment variables by itself. Your application is respon
 
 Each configured connection uses:
 
-- `TYPE`: `ConnectionType.READ` or `ConnectionType.WRITE`
+- `TYPE`: `ConnectionType.READ`, `ConnectionType.WRITE`, or `ConnectionType.EXTERNAL`
 - `USER`
 - `PASSWORD`
 - `DB`
@@ -62,6 +62,36 @@ Validation behavior:
 Read and write entries may point to the same server. The example connection
 name `default` identifies the primary; it is not a reserved name in FastPG.
 
+## External Databases
+
+Use `ConnectionType.EXTERNAL` for an independent PostgreSQL database, such as a
+legacy database. Add an entry alongside the required read and write connections
+before calling `create_fastpg()`:
+
+```python
+import os
+
+databases["legacy"] = {
+    "TYPE": ConnectionType.EXTERNAL,
+    "USER": os.environ["LEGACY_POSTGRES_USER"],
+    "PASSWORD": os.environ["LEGACY_POSTGRES_PASSWORD"],
+    "DB": os.environ["LEGACY_POSTGRES_DB"],
+    "HOST": os.environ["LEGACY_POSTGRES_HOST"],
+    "PORT": os.environ["LEGACY_POSTGRES_PORT"],
+}
+```
+
+You can configure multiple external databases. `connect_all()` opens them and
+`close_all()` closes them along with the normal connections.
+
+External connections are excluded from default read/write routing and do not
+replace the required read and write connections. Access them with
+`AsyncRawQuery(..., external_conn_name="legacy")`; queryset `.using("legacy")`
+and raw-query `using="legacy"` raise `InvalidConnectionNameError`.
+
+External queries run independently of the primary transaction. See
+[external queries and transactions](../guides/transactions.md#external-database-queries).
+
 ## Timezone
 
 - `tz_name` controls the timezone used by auto timestamp preprocessors.
@@ -101,6 +131,7 @@ Methods:
 - `connect_all()`
 - `close_all()`
 - `get_db_conn(conn_name)`
+- `get_external_db_conn(conn_name)`
 - `db_for_read()`
 - `db_for_write()`
 
@@ -108,5 +139,8 @@ Routing behavior:
 
 - `db_for_read()` randomly selects one configured read connection.
 - `db_for_write()` always returns the single configured write connection.
+- `get_db_conn()` looks up read/write connections; `get_external_db_conn()` looks
+  up external connections. Both raise `InvalidConnectionNameError` for a name
+  outside their respective group.
 - Querysets capture these connections when constructed. `.using(conn_name)`
   changes their read connection only; `lock_for_update()` always reads on their writer.

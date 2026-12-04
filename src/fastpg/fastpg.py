@@ -49,6 +49,7 @@ class DBConnectionManager:
         self.connections: Dict[str, AsyncPostgresDBConnection] = {}
         self.read_conn_names: List[str] = []
         self.write_conn_name: Optional[str] = None
+        self.external_connections: Dict[str, AsyncPostgresDBConnection] = {}
         self.transaction: Optional[Callable[..., Transaction]] = None
 
         self.__create_connections()
@@ -70,6 +71,13 @@ class DBConnectionManager:
             host = config['HOST']
             port = config['PORT']
 
+            if conn_type == ConnectionType.EXTERNAL:
+                self.external_connections[conn_name] = AsyncPostgresDBConnection(
+                    conn_name=conn_name,
+                    conn_type=conn_type,
+                    db_uri=f"postgresql+asyncpg://{user}:{password}@{host}:{port}/{db}")
+                continue
+
             self.connections[conn_name] = AsyncPostgresDBConnection(
                 conn_name=conn_name,
                 conn_type=conn_type,
@@ -77,8 +85,10 @@ class DBConnectionManager:
             
             if conn_type == ConnectionType.READ:
                 self.read_conn_names.append(conn_name)
-            else:
+            elif conn_type == ConnectionType.WRITE:
                 self.__set_write_connection(conn_name)
+            else:
+                raise ValueError(f'Invalid connection type {conn_type} for connection "{conn_name}". Must be one among: READ, WRITE, EXTERNAL')
             
         if len(self.read_conn_names) == 0:
             raise ReadConnectionNotAvailableError
@@ -88,30 +98,44 @@ class DBConnectionManager:
             await self.connections[conn_name].connect()
             print_green(f'"{conn_name}" successfully connected...')
         self.transaction = self.connections[self.write_conn_name].transaction
+        # Start all external connections
+        for conn_name, conn in self.external_connections.items():
+            await conn.connect()
+            print_green(f'"{conn_name}" successfully connected...')
 
     async def close_all(self) -> None:
         for conn_name in self.connections:
             await self.connections[conn_name].close()
+            print_green(f'"{conn_name}" successfully closed...')
+        # Close all external connections
+        for conn_name, conn in self.external_connections.items():
+            await conn.close()
             print_green(f'"{conn_name}" successfully closed...')
     
     def get_db_conn(self, conn_name:str) -> AsyncPostgresDBConnection:
         try:
             return self.connections[conn_name]
         except KeyError:
-            raise InvalidConnectionNameError(conn_name)
+            raise InvalidConnectionNameError(conn_name, list(self.connections))
 
     def db_for_read(self) -> AsyncPostgresDBConnection:
         conn_name = random.choice(self.read_conn_names)
         try:
             return self.connections[conn_name]
         except KeyError:
-            raise InvalidConnectionNameError(conn_name)
+            raise InvalidConnectionNameError(conn_name, self.read_conn_names)
 
     def db_for_write(self) -> AsyncPostgresDBConnection:
         try:
             return self.connections[self.write_conn_name]
         except KeyError:
-            raise InvalidConnectionNameError(self.write_conn_name)
+            raise InvalidConnectionNameError(self.write_conn_name, [self.write_conn_name or ''])
+
+    def get_external_db_conn(self, conn_name:str) -> AsyncPostgresDBConnection:
+        try:
+            return self.external_connections[conn_name]
+        except KeyError:
+            raise InvalidConnectionNameError(conn_name, list(self.external_connections))
 
 
 class FastPG:

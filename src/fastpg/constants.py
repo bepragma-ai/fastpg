@@ -5,6 +5,7 @@ from typing import Final, Dict, Callable
 class ConnectionType(Enum):
     READ = 'READ'
     WRITE = 'WRITE'
+    EXTERNAL = 'EXTERNAL'
 
 
 OPERATORS = {

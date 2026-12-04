@@ -6,6 +6,8 @@
 
 - `ConnectionType.READ`
 - `ConnectionType.WRITE`
+- `ConnectionType.EXTERNAL`: an independent database accessed through
+  `AsyncRawQuery(..., external_conn_name=...)`, outside normal read/write routing.
 
 ### `OrderBy`
 

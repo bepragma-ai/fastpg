@@ -885,16 +885,20 @@ class AsyncQuerySet(Generic[_ModelT, _RowT, _ResultT]):
 
 class AsyncRawQuery:
 
-    def __init__(self, query:str, using:str|None=None) -> None:
+    def __init__(self, query:str, using:Optional[str]=None, external_conn_name:Optional[str]=None) -> None:
         self.query: str = query
         self.values: Any = None
         fastpg = get_fastpg()
-        if using:
-            self.read_connection: AsyncPostgresDBConnection = fastpg.db_conn_manager.get_db_conn(using)
+        if external_conn_name:
+            self.read_connection: AsyncPostgresDBConnection = fastpg.db_conn_manager.get_external_db_conn(external_conn_name)
+            self.write_connection: AsyncPostgresDBConnection = fastpg.db_conn_manager.get_external_db_conn(external_conn_name)
         else:
-            self.read_connection: AsyncPostgresDBConnection = fastpg.db_conn_manager.db_for_read()
-        self.write_connection: AsyncPostgresDBConnection = fastpg.db_conn_manager.db_for_write()
-    
+            if using:
+                self.read_connection: AsyncPostgresDBConnection = fastpg.db_conn_manager.get_db_conn(using)
+            else:
+                self.read_connection: AsyncPostgresDBConnection = fastpg.db_conn_manager.db_for_read()
+            self.write_connection: AsyncPostgresDBConnection = fastpg.db_conn_manager.db_for_write()
+
     def render_in_clauses(self, values:Dict[str, Any]) -> Dict[str, Any]:
         _values = {**values}
         for param_name, param_val in values.items():
@@ -920,7 +924,7 @@ class AsyncRawQuery:
                 sqlstate=sqlstate,
                 message=str(e))
         return [dict(record) for record in records]
-    
+
     async def execute(self, values:Dict[str, Any]) -> Any:
         self.values = self.render_in_clauses(values)
         try:
@@ -947,7 +951,7 @@ class AsyncRawQuery:
                 name=type(e).__name__,
                 sqlstate=sqlstate,
                 message=str(e))
-    
+
     async def execute_many(self, list_of_values: List[Dict[str, Any]]) -> None:
         self.values = []
         for v in list_of_values:
@@ -985,7 +989,7 @@ class queryset_property:
 
     def __get__(self, obj: Optional[_ModelT], owner_cls: Type[_ModelT]) -> AsyncQuerySet[_ModelT, _ModelT, None]:
         return self.func(owner_cls)
-        
+
 
 class DatabaseModel(BaseModel):
     def __init_subclass__(cls, **kwargs: Any) -> None:
