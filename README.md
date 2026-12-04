@@ -110,6 +110,9 @@ Important implementation notes:
 
 - `create()` performs a plain `INSERT ... RETURNING`.
 - `bulk_create()` is where `OnConflict.DO_NOTHING` and `OnConflict.UPDATE` apply.
+- `bulk_create(return_pks=True, ...)` returns primary-key values for inserted or
+  updated rows; rows skipped by `OnConflict.DO_NOTHING` are omitted. The default
+  return value is `None`.
 - `update()` and `delete()` require base or related filters.
 - Unchanged querysets return cached results; modifiers invalidate the cache.
 

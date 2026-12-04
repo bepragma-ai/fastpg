@@ -260,14 +260,21 @@ async def create_products_in_bulk(
     request:Request,
     response:Response,
 ):
+    pks = None
     products_batch = await request.json()
     # await Product.async_queryset.bulk_create(
     #     products_batch, on_conflict=OnConflict.DO_NOTHING)
-    await Product.async_queryset.bulk_create(
+    # await Product.async_queryset.bulk_create(
+    #     products_batch, on_conflict=OnConflict.UPDATE,
+    #     conflict_target=['sku'],
+    #     update_fields=['name', 'category_id', 'price', 'stock_quantity'])
+    pks = await Product.async_queryset.bulk_create(
         products_batch, on_conflict=OnConflict.UPDATE,
         conflict_target=['sku'],
-        update_fields=['name', 'category_id', 'price', 'stock_quantity'])
-    return {}
+        update_fields=['name', 'category_id', 'price', 'stock_quantity'],
+        skip_validations=True,
+        return_pks=True)
+    return {'pks': pks}
 
 
 @router.post('/products/update-or-create', status_code=200)

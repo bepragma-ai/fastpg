@@ -121,9 +121,11 @@ Creates one row and returns a model instance.
 - `auto_generated_fields` are removed from the insert payload.
 - Conflict handling is not part of `create()`.
 
-### `bulk_create(values, on_conflict, conflict_target=None, update_fields=None, skip_validations=False)`
+### `bulk_create(values, on_conflict, conflict_target=None, update_fields=None, skip_validations=False, return_pks=False)`
 
-Creates multiple rows with one statement template executed through `execute_many()`.
+Creates multiple rows or updates existing rows on conflict. By default, returns
+`None`. Pass `return_pks=True` to return a list of primary-key values instead of
+model instances or records.
 
 ```python
 from fastpg import OnConflict
@@ -136,6 +138,16 @@ await Product.async_queryset.bulk_create(
 )
 ```
 
+To retrieve the primary keys of newly inserted products:
+
+```python
+product_ids = await Product.async_queryset.bulk_create(
+    values=products_batch,
+    on_conflict=OnConflict.DO_NOTHING,
+    return_pks=True,
+)
+```
+
 Behavior:
 
 - `on_conflict` is a required argument, including when passing `values=[]`.
@@ -145,7 +157,19 @@ Behavior:
 - Passing `None` for `on_conflict` produces a plain batch insert with no conflict clause.
 - `skip_validations=True` uses `model_construct(...)` instead of normal Pydantic validation.
 - `conflict_target` must correspond to a database uniqueness constraint or unique index.
-- The method returns `None`; it does not return inserted objects or generated IDs.
+- `return_pks=False` uses `execute_many()` and returns `None`.
+- `return_pks=True` uses one multi-row `INSERT ... RETURNING` statement on the
+  write connection and returns a list of values from the model's `Meta.primary_key`.
+- With `OnConflict.DO_NOTHING`, skipped rows have no entry in the returned list.
+  If every row is skipped, the result is `[]`.
+- With `OnConflict.UPDATE`, the returned list includes primary keys of both
+  inserted and updated rows; updated rows may have existing primary keys.
+- Do not rely on returned keys matching input positions, especially when rows
+  are skipped on conflict.
+- With `return_pks=True` and `OnConflict.UPDATE`, input rows must not share the
+  same conflict key: one statement cannot update the same row twice.
+- The returning path does not split large batches automatically. Split them into
+  smaller calls if they exceed the database driver's parameter limit.
 
 ### `get_or_create(defaults, **lookup)`
 
