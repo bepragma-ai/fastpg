@@ -84,10 +84,9 @@ class AsyncPostgresDBConnection:
     async def execute_many(self, query: str, list_of_values: List[Dict[str, Any]]) -> None:
         """Execute a query for multiple sets of values."""
         try:
-            result = await self.database.execute_many(query=query, values=list_of_values)
+            await self.database.execute_many(query=query, values=list_of_values)
         except Exception as e:
             raise e
-        return result
 
     async def close(self) -> None:
         """Close the database connection if it exists."""

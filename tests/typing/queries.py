@@ -19,7 +19,7 @@ class Admin(User):
     level: int = 1
 
 
-async def check_queries(mode: str) -> None:
+async def check_queries(mode: str, return_pks: bool) -> None:
     assert_type(User.async_queryset, AsyncQuerySet[User, User, None])
     assert_type(Admin.async_queryset, AsyncQuerySet[Admin, Admin, None])
     assert_type(User(name="Ada").async_queryset, AsyncQuerySet[User, User, None])
@@ -38,6 +38,10 @@ async def check_queries(mode: str) -> None:
     assert_type(await User.async_queryset.filter(id=1).delete(), int)
     assert_type(await User.async_queryset.create(name="Ada"), User)
     assert_type(await User.async_queryset.bulk_create([{"name": "Ada"}], on_conflict=OnConflict.DO_NOTHING), None)
+    assert_type(await User.async_queryset.bulk_create([{"name": "Ada"}], on_conflict=OnConflict.DO_NOTHING, return_pks=False), None)
+    assert_type(await User.async_queryset.bulk_create([{"name": "Ada"}], on_conflict=OnConflict.DO_NOTHING, return_pks=True), List[Any])
+    assert_type(await User.async_queryset.bulk_create([{"name": "Ada"}], OnConflict.DO_NOTHING, None, None, False, True), List[Any])
+    assert_type(await User.async_queryset.bulk_create([{"name": "Ada"}], on_conflict=OnConflict.DO_NOTHING, return_pks=return_pks), Optional[List[Any]])
     assert_type(await User.async_queryset.get_or_create({}, name="Ada"), Tuple[User, bool])
     assert_type(await User.async_queryset.update_or_create({}, name="Ada"), Tuple[User, bool])
     assert_type(await User.async_queryset.execute_raw_query("SELECT * FROM users", {}), List[User])

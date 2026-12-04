@@ -532,9 +532,7 @@ class AsyncQuerySet(Generic[_ModelT, _RowT, _ResultT]):
         placeholders = ', '.join(f':{col}' for col in col_names)
 
         # Base query
-        query = f'INSERT INTO {self.table} ({columns}) VALUES ({placeholders})'
-
-        query += f" RETURNING {primary_key_field} AS new_id"
+        query = f'INSERT INTO {self.table} ({columns}) VALUES ({placeholders}) RETURNING {primary_key_field} AS new_id'
 
         try:
             new_id = await self.write_connection.execute(
@@ -562,14 +560,47 @@ class AsyncQuerySet(Generic[_ModelT, _RowT, _ResultT]):
         setattr(model_obj, primary_key_field, new_id)
         return model_obj
 
+    @overload
+    async def bulk_create(
+        self, values:List[Dict[str, Any]], on_conflict:str,
+        conflict_target:Optional[List[str]]=None,
+        update_fields:Optional[List[str]]=None,
+        skip_validations:bool=False, return_pks:Literal[False]=False,
+    ) -> None: ...
+
+    @overload
+    async def bulk_create(
+        self, values:List[Dict[str, Any]], on_conflict:str,
+        conflict_target:Optional[List[str]]=None,
+        update_fields:Optional[List[str]]=None,
+        skip_validations:bool=False, *, return_pks:Literal[True],
+    ) -> List[Any]: ...
+
+    @overload
+    async def bulk_create(
+        self, values:List[Dict[str, Any]], on_conflict:str,
+        conflict_target:Optional[List[str]],
+        update_fields:Optional[List[str]],
+        skip_validations:bool, return_pks:Literal[True],
+    ) -> List[Any]: ...
+
+    @overload
+    async def bulk_create(
+        self, values:List[Dict[str, Any]], on_conflict:str,
+        conflict_target:Optional[List[str]]=None,
+        update_fields:Optional[List[str]]=None,
+        skip_validations:bool=False, return_pks:bool=False,
+    ) -> Optional[List[Any]]: ...
+
     async def bulk_create(
         self,
-        values:list[dict[str, Any]],
+        values:List[Dict[str, Any]],
         on_conflict:str,
-        conflict_target:list[str]|None=None,  # Required for "update"
-        update_fields:list[str]|None=None,     # Required for "update"
+        conflict_target:Optional[List[str]]=None,  # Required for "update"
+        update_fields:Optional[List[str]]=None,     # Required for "update"
         skip_validations:bool=False,
-    ) -> None:
+        return_pks:bool=False,
+    ) -> Optional[List[Any]]:
         """
         Usage
         await db.bulk_create(values=payload, on_conflict=OnConflict.DO_NOTHING)
@@ -577,8 +608,9 @@ class AsyncQuerySet(Generic[_ModelT, _RowT, _ResultT]):
             values=payload,
             on_conflict=OnConflict.UPDATE,
             conflict_target=["id"],  # or other unique constraint columns
-            update_fields=["name", "email"]
-        )
+            update_fields=["name", "email"],
+            skip_validations=True,
+            return_pks=True)
         """
         if len(values) == 0:
             raise NothingToCreateError()
@@ -611,7 +643,19 @@ class AsyncQuerySet(Generic[_ModelT, _RowT, _ResultT]):
         placeholders = ', '.join(f':{col}' for col in col_names)
 
         # Base insert
-        query = f'INSERT INTO {self.table} ({columns}) VALUES ({placeholders})'
+        if return_pks:
+            params = {}
+            rows = []
+            for i, model_dict in enumerate(model_dicts):
+                rows.append(
+                    "(" + ", ".join(f":{col}_{i}" for col in col_names) + ")"
+                )
+                for col in col_names:
+                    params[f"{col}_{i}"] = model_dict[col]
+
+            query = f"INSERT INTO {self.table} ({columns}) VALUES {', '.join(rows)}"
+        else:
+            query = f"INSERT INTO {self.table} ({columns}) VALUES ({placeholders})"
 
         # Add ON CONFLICT clause
         if on_conflict == OnConflict.DO_NOTHING:
@@ -624,8 +668,16 @@ class AsyncQuerySet(Generic[_ModelT, _RowT, _ResultT]):
             query += f" ON CONFLICT ({target}) DO UPDATE SET {updates}"
 
         try:
-            await self.write_connection.execute_many(
-                query=query, list_of_values=model_dicts)
+            if return_pks:
+                primary_key_field = self.ModelMeta.primary_key
+                query += f" RETURNING {primary_key_field} AS new_id"
+                records = await self.write_connection.fetch_all(
+                    query=query, values=params)
+                pks = [record["new_id"] for record in records]
+            else:
+                pks = None
+                await self.write_connection.execute_many(
+                    query=query, list_of_values=model_dicts)
         except Exception as e:
             try:
                 sqlstate = e.sqlstate
@@ -645,6 +697,8 @@ class AsyncQuerySet(Generic[_ModelT, _RowT, _ResultT]):
                 name=type(e).__name__,
                 sqlstate=sqlstate,
                 message=str(e))
+
+        return pks
 
     async def get_or_create(self, defaults:dict[str, Any], **kwargs: Any) -> tuple[Union[_RowT, _ModelT], bool]:
         self.run_select_related = False
