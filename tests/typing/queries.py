@@ -107,6 +107,9 @@ async def check_public_api() -> None:
     raw = AsyncRawQuery("SELECT * FROM users")
     assert_type(await raw.fetch({}), List[Dict[str, Any]])
     assert_type(await raw.execute_many([{}]), None)
+    external = AsyncRawQuery("SELECT * FROM users", external_conn_name="legacy")
+    assert_type(await external.fetch({}), List[Dict[str, Any]])
+    assert_type(await external.execute_many([{}]), None)
 
     @Transaction.decorator()
     async def find_user(user_id: int) -> User:

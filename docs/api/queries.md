@@ -65,7 +65,7 @@ Create a fresh queryset for an independent query or a new locking transaction.
 `execute_raw_query()` are async methods that execute when their own coroutine is
 awaited; they do not use the queryset's result cache to skip their work.
 
-## `AsyncRawQuery(query, using=None)`
+## `AsyncRawQuery(query, using=None, external_conn_name=None)`
 
 Wrapper for hand-written SQL with FastPG error handling.
 
@@ -73,11 +73,30 @@ Wrapper for hand-written SQL with FastPG error handling.
 `execute_many()` use the configured write connection. Supply values through bind
 parameters; the SQL text itself is application-controlled.
 
+Supply `external_conn_name` to run all three methods on the named
+`ConnectionType.EXTERNAL` database. It takes precedence over `using` if both are
+supplied. An unknown external name raises `InvalidConnectionNameError`.
+
+```python
+from fastpg import AsyncRawQuery
+
+customers = await AsyncRawQuery(
+    query="SELECT id, email FROM customers WHERE id > :min_id",
+    external_conn_name="legacy",
+).fetch({"min_id": 10})
+```
+
+Configure the connection as shown in [External Databases](../reference/settings.md#external-databases).
+External access is available through `AsyncRawQuery`, not queryset `.using()`
+or the raw paginator's `using` argument. External queries do not join primary
+transactions; see [transaction behavior](../guides/transactions.md#external-database-queries).
+
 ### Methods
 
-- `fetch(values)` -> list of dict records using a read connection
-- `execute(values)` -> execute one write query using the write connection
-- `execute_many(list_of_values)` -> execute the same write query for many parameter sets
+- `fetch(values)` -> list of dict records using the selected read or external connection
+- `execute(values)` -> execute one query using the write or selected external connection
+- `execute_many(list_of_values)` -> execute the same query for many parameter sets
+  using the write or selected external connection
 
 ### `InClauseParam`
 

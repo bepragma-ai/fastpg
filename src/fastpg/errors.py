@@ -18,9 +18,10 @@ class MultipleWriteConnectionsError(Exception):
 
 class InvalidConnectionNameError(Exception):
 
-    def __init__(self, conn_name:str) -> None:
+    def __init__(self, conn_name:str, options:List[str]) -> None:
         self.conn_name = conn_name
-        self.message: str = f'Invalid connection name "{conn_name}"'
+        self.options = ', '.join(options)
+        self.message: str = f'Invalid connection name "{conn_name}". Options are: {self.options}'
         super().__init__(self.message)
 
 
